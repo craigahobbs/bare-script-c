@@ -108,6 +108,7 @@ script.
 The project builds with any C11 compiler and GNU Make, and has no required dependencies beyond
 libm. If libcurl's headers are present, HTTP support is compiled in automatically; the library
 itself is loaded on the first HTTP fetch, so a script that never fetches a URL never pays for it.
+Windows is not supported yet: there, every target prints a notice and builds nothing.
 
 ```sh
 make compile        # build build/libbarescript.{so,dylib}, build/libbarescript.a, and build/bare

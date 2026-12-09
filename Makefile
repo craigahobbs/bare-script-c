@@ -5,6 +5,26 @@
 .DEFAULT_GOAL := help
 
 
+#
+# Windows
+#
+# Not supported yet: the build needs a POSIX toolchain - there is no "cc" - and the sources include
+# POSIX headers. Every target prints a notice and succeeds there rather than failing on the missing
+# compiler, so a build that runs "make commit" on every platform passes. The rest of this file is
+# the build everywhere else.
+#
+
+ifeq '$(OS)' 'Windows_NT'
+
+WINDOWS_GOALS := $(or $(MAKECMDGOALS),$(.DEFAULT_GOAL))
+
+.PHONY: $(WINDOWS_GOALS)
+$(WINDOWS_GOALS):
+	@echo 'bare-script-c: skipping "$@" - Windows is not supported yet'
+
+else
+
+
 # Project
 LIB_NAME := barescript
 CLI_NAME := bare
@@ -647,3 +667,6 @@ install: release
 
 
 -include $(wildcard $(OBJ_DIR)/*.d $(COVER_DIR)/*.d $(PGO_DIR)/*.d)
+
+
+endif
