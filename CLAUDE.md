@@ -26,12 +26,11 @@ make test-static    # the BareScript (C) Performance MarkdownUp app tests (100% 
 make perf           # performance suite -> build/perf.csv
 make perf PERF_MERGE= PERF_RUNS=5   # this runtime only (no sibling suites), best of five
 make perfx          # cross-language application suite -> build/perfx/report.md (see perfx/README.md)
-make perf-data      # re-measure and update static/perf/data/ (PERF_DATA_ALL=1 for every language)
+make perf-data      # re-measure and update static/perf/data/
 make perf-measure   # the memory and size figures -> static/perf/data/size.json
 make perfx-check    # verify every perfx port computes the same result
-make doc            # copy static/ to build/doc/
+make doc            # copy static/ and the Markdown docs to build/doc/
 make gh-pages       # publish build/doc/ to the gh-pages branch
-make sync           # copy lib/include and static/perf to the JS and Python repos
 make release        # three-stage PGO+LTO build in build/release
 make includes       # regenerate src/includeSource.c (checked in; only after lib/include changes)
 make release INCLUDE="url.bare"                    # bundle only these includes (and the parser and linter)
@@ -50,6 +49,17 @@ make test-include TEST=testSchemaParse   # filter the BareScript suite
 ```
 
 Always run `make commit` before committing. `make commit` is test + cover + test-include + test-language + test-static + release + test-release.
+
+## Responsible Maintenance
+
+This project follows [Responsible Maintenance](https://craigahobbs.github.io/responsible-maintenance/):
+100% unit test coverage, minimal total dependencies, pedantic static analysis, and no unused code.
+The Responsible Maintenance skill (https://craigahobbs.github.io/responsible-maintenance/SKILL.md)
+says how. After a meaningful code change, run a profile-guided optimization loop and then a
+simplification loop. For the C code, this file's own **Performance work** procedures - the
+measurement gate, the profile-driven optimization loop, and the simplification loop - take
+precedence here; for the BareScript code (`bin/`, `static/perf/`), BareScript's `SKILL.md` defines
+those loops in its "Optimizing and simplifying BareScript" section.
 
 ## Conformance discipline
 
@@ -401,8 +411,8 @@ writes it, per-run `runs` detail included: the page reads 17.5 KB of its 55 KB a
 parsing rather than the 0.030 ms a trimmed copy would take, and it stays whole.
 
 `make gh-pages` depends on `commit` and `doc` (`cp -R static/* build/doc/`) then rsyncs `build/doc/`
-to `../bare-script-c.gh-pages`. It does not remeasure. `make sync` copies `lib/include/` and
-`static/perf/` to the JavaScript and Python checkouts when they are present.
+to `../bare-script-c.gh-pages`. It does not remeasure. Nothing here copies `lib/include/` to the
+JavaScript or Python checkouts: the reference is the source, and this copy is vendored from it.
 
 The gate runs before the commit even for a documentation-only change.
 

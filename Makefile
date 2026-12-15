@@ -165,7 +165,7 @@ commit: test cover test-include test-language test-static release test-release
 
 .PHONY: help
 help:
-	@echo "usage: make [commit|compile|test|cover|test-include|test-language|test-static|test-release|perf|perf-data|perfx|perfx-check|doc|gh-pages|sync|release|includes|install|clean]"
+	@echo "usage: make [commit|compile|test|cover|test-include|test-language|test-static|test-release|perf|perf-data|perfx|perfx-check|doc|gh-pages|release|includes|install|clean]"
 	@echo
 	@echo "  commit        everything that must pass before a commit"
 	@echo "  compile       build the shared library and the command-line interface"
@@ -183,7 +183,6 @@ help:
 	@echo "  perfx-check   verify that every perfx port computes the same result"
 	@echo "  doc           copy static/ and the Markdown docs to build/doc/"
 	@echo "  gh-pages      publish build/doc/ to the gh-pages branch"
-	@echo "  sync          copy include library and static/perf to the JS and Python repos"
 	@echo "  release       profile-guided optimization build in build/release"
 	@echo "  includes      regenerate the bundled include library source"
 	@echo "  install       build the release and install it to \$$(PREFIX), default /usr/local"
@@ -634,20 +633,6 @@ gh-pages: commit doc
 	cd ../$(notdir $(CURDIR)).gh-pages && git pull
 	rsync -rv --delete --exclude=.git/ $(BUILD_DIR)/doc/ ../$(notdir $(CURDIR)).gh-pages
 	touch ../$(notdir $(CURDIR)).gh-pages/.nojekyll
-
-
-.PHONY: sync
-sync:
-ifneq '$(wildcard $(PERF_BARE_JS_DIR))' ''
-	rsync -rv --delete --exclude=.git/ $(INCLUDE_LIB_DIR)/ $(PERF_BARE_JS_DIR)/lib/include/
-	mkdir -p $(PERF_BARE_JS_DIR)/static/perf
-	rsync -rv --delete static/perf/ $(PERF_BARE_JS_DIR)/static/perf/
-endif
-ifneq '$(wildcard $(PERF_BARE_PY_DIR))' ''
-	rsync -rv --delete --exclude=.git/ $(INCLUDE_LIB_DIR)/ $(PERF_BARE_PY_DIR)/src/bare_script/include/
-	mkdir -p $(PERF_BARE_PY_DIR)/static/perf
-	rsync -rv --delete static/perf/ $(PERF_BARE_PY_DIR)/static/perf/
-endif
 
 
 #
