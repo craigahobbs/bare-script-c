@@ -1,5 +1,7 @@
 # bare-script-c
 
+[![Responsible Maintenance](https://craigahobbs.github.io/responsible-maintenance/badge.svg)](https://craigahobbs.github.io/responsible-maintenance/)
+
 A pure-C implementation of the [BareScript](https://craigahobbs.github.io/bare-script/language/)
 runtime: a shared library with the runtime's C API, and `bare`, its command-line interpreter.
 
