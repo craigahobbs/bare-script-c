@@ -153,19 +153,19 @@ COVER_BIN := $(BUILD_DIR)/$(CLI_NAME)-cover
 #
 # Everything that must pass before a commit, as it is in the JavaScript and Python
 # implementations: the unit tests under coverage, the include library suite - which includes its
-# static analysis run - this project's own language tests, and the BareScript (C) Performance app's
-# tests. The release build runs too, and then those suites run again against it, so a flag, LTO, or
+# static analysis run - this project's own language tests, the BareScript (C) Performance app's
+# tests, and the cross-language suite's JavaScript's static analysis. The release build runs too, and then those suites run again against it, so a flag, LTO, or
 # profile problem cannot reach a commit unnoticed. Under "make -j" every suite runs as soon as the
 # binary it tests is linked, alongside the release build.
 #
 
 .PHONY: commit
-commit: test cover test-include test-language test-static release test-release
+commit: test cover test-include test-language test-static lint-perfx release test-release
 
 
 .PHONY: help
 help:
-	@echo "usage: make [commit|compile|test|cover|test-include|test-language|test-static|test-release|perf|perf-data|perfx|perfx-check|doc|gh-pages|release|includes|install|clean]"
+	@echo "usage: make [commit|compile|test|cover|test-include|test-language|test-static|lint-perfx|test-release|perf|perf-data|perfx|perfx-check|doc|gh-pages|release|includes|install|clean]"
 	@echo
 	@echo "  commit        everything that must pass before a commit"
 	@echo "  compile       build the shared library and the command-line interface"
@@ -175,6 +175,7 @@ help:
 	@echo "  test-include  run the BareScript include library test suite"
 	@echo "  test-language run this project's own BareScript language tests"
 	@echo "  test-static   run the BareScript (C) Performance app tests"
+	@echo "  lint-perfx    run static analysis on the cross-language suite's JavaScript"
 	@echo "  test-release  run those suites again against the release build"
 	@echo "                test-release-{lint,markdownup,run,language} run one of them"
 	@echo "  perf          run the performance suite against the release build"
@@ -588,6 +589,11 @@ $(PERF_NATIVE): $(PERF_DIR)/test.c
 .PHONY: perfx perfx-check
 perfx: $(RELEASE_CLI)
 	python3 perfx/perfx.py --bare $(RELEASE_CLI) --out $(BUILD_DIR)/perfx $(PERFX_ARGS)
+
+# Static analysis of the JavaScript ports, with the linter that the JavaScript implementation uses
+.PHONY: lint-perfx
+lint-perfx:
+	npx --yes simple-esm-lint@'~1.0' perfx/apps
 
 # Run every port at a small workload and check that they all compute the same result
 perfx-check: $(RELEASE_CLI)

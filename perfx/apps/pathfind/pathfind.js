@@ -4,91 +4,91 @@
 // algorithm from the top-left corner to the bottom-right with a hand-written binary heap and
 // reports the path cost, the number of settled cells, and the path length.
 
-'use strict';
+import process from 'node:process';
 
 const INF = 1e15;
 
 let seed = 42;
 
-function randInt(n) {
+function randInt(limit) {
     seed = (seed * 48271) % 2147483647;
-    return seed % n;
+    return seed % limit;
 }
 
 function generateGrid(width, height) {
     const cells = width * height;
     const grid = new Array(cells);
-    for (let i = 0; i < cells; i++) {
+    for (let ix = 0; ix < cells; ix++) {
         let cost = 1 + randInt(9);
         if (randInt(100) < 20) {
             cost = -1;
         }
-        grid[i] = cost;
+        grid[ix] = cost;
     }
     // The corners and their neighbors stay open so the search always leaves the start
-    for (const i of [0, 1, width, cells - 1, cells - 2, cells - 1 - width]) {
-        if (grid[i] < 0) {
-            grid[i] = 1;
+    for (const ix of [0, 1, width, cells - 1, cells - 2, cells - 1 - width]) {
+        if (grid[ix] < 0) {
+            grid[ix] = 1;
         }
     }
     return grid;
 }
 
-function heapPush(hd, hn, d, node) {
-    hd.push(d);
+function heapPush(hd, hn, cost, node) {
+    hd.push(cost);
     hn.push(node);
-    let i = hd.length - 1;
-    while (i > 0) {
-        const p = Math.floor((i - 1) / 2);
-        if (hd[p] <= hd[i]) {
+    let ix = hd.length - 1;
+    while (ix > 0) {
+        const parent = Math.floor((ix - 1) / 2);
+        if (hd[parent] <= hd[ix]) {
             break;
         }
-        let t = hd[p]; hd[p] = hd[i]; hd[i] = t;
-        t = hn[p]; hn[p] = hn[i]; hn[i] = t;
-        i = p;
+        let swap = hd[parent]; hd[parent] = hd[ix]; hd[ix] = swap;
+        swap = hn[parent]; hn[parent] = hn[ix]; hn[ix] = swap;
+        ix = parent;
     }
 }
 
 function heapPop(hd, hn, out) {
-    out.d = hd[0];
-    out.node = hn[0];
+    let ix = 0;
+    out.cost = hd[ix];
+    out.node = hn[ix];
     const lastD = hd.pop();
     const lastN = hn.pop();
     const size = hd.length;
     if (size > 0) {
-        hd[0] = lastD;
-        hn[0] = lastN;
-        let i = 0;
+        hd[ix] = lastD;
+        hn[ix] = lastN;
         for (;;) {
-            const left = 2 * i + 1;
+            const left = 2 * ix + 1;
             const right = left + 1;
-            let m = i;
-            if (left < size && hd[left] < hd[m]) {
-                m = left;
+            let least = ix;
+            if (left < size && hd[left] < hd[least]) {
+                least = left;
             }
-            if (right < size && hd[right] < hd[m]) {
-                m = right;
+            if (right < size && hd[right] < hd[least]) {
+                least = right;
             }
-            if (m === i) {
+            if (least === ix) {
                 break;
             }
-            let t = hd[m]; hd[m] = hd[i]; hd[i] = t;
-            t = hn[m]; hn[m] = hn[i]; hn[i] = t;
-            i = m;
+            let swap = hd[least]; hd[least] = hd[ix]; hd[ix] = swap;
+            swap = hn[least]; hn[least] = hn[ix]; hn[ix] = swap;
+            ix = least;
         }
     }
 }
 
-function relax(grid, dist, prev, hd, hn, d, u, v) {
-    const cost = grid[v];
-    if (cost < 0) {
+function relax(grid, dist, prev, hd, hn, cost, from, to) {
+    const step = grid[to];
+    if (step < 0) {
         return;
     }
-    const nd = d + cost;
-    if (nd < dist[v]) {
-        dist[v] = nd;
-        prev[v] = u;
-        heapPush(hd, hn, nd, v);
+    const total = cost + step;
+    if (total < dist[to]) {
+        dist[to] = total;
+        prev[to] = from;
+        heapPush(hd, hn, total, to);
     }
 }
 
@@ -102,35 +102,34 @@ function shortestPath(grid, width, height) {
     const hn = [];
     heapPush(hd, hn, 0, 0);
     let settled = 0;
-    const top = {d: 0, node: 0};
+    const top = {cost: 0, node: 0};
     while (hd.length > 0) {
         heapPop(hd, hn, top);
-        const d = top.d;
-        const u = top.node;
-        if (d > dist[u]) {
+        const {cost, 'node': cell} = top;
+        if (cost > dist[cell]) {
             continue;
         }
         settled++;
-        if (u === goal) {
+        if (cell === goal) {
             break;
         }
-        const x = u % width;
-        const y = Math.floor(u / width);
-        if (y > 0) {
-            relax(grid, dist, prev, hd, hn, d, u, u - width);
+        const col = cell % width;
+        const row = Math.floor(cell / width);
+        if (row > 0) {
+            relax(grid, dist, prev, hd, hn, cost, cell, cell - width);
         }
-        if (y < height - 1) {
-            relax(grid, dist, prev, hd, hn, d, u, u + width);
+        if (row < height - 1) {
+            relax(grid, dist, prev, hd, hn, cost, cell, cell + width);
         }
-        if (x > 0) {
-            relax(grid, dist, prev, hd, hn, d, u, u - 1);
+        if (col > 0) {
+            relax(grid, dist, prev, hd, hn, cost, cell, cell - 1);
         }
-        if (x < width - 1) {
-            relax(grid, dist, prev, hd, hn, d, u, u + 1);
+        if (col < width - 1) {
+            relax(grid, dist, prev, hd, hn, cost, cell, cell + 1);
         }
     }
     if (dist[goal] === INF) {
-        return 'unreachable,' + settled;
+        return `unreachable,${settled}`;
     }
     let length = 0;
     let node = goal;
@@ -138,17 +137,17 @@ function shortestPath(grid, width, height) {
         length++;
         node = prev[node];
     }
-    return dist[goal] + ',' + settled + ',' + length;
+    return `${dist[goal]},${settled},${length}`;
 }
 
 function main() {
-    const n = process.argv.length > 2 ? parseInt(process.argv[2], 10) : 800;
+    const size = process.argv.length > 2 ? parseInt(process.argv[2], 10) : 800;
     const t0 = performance.now();
-    const grid = generateGrid(n, n);
-    const result = shortestPath(grid, n, n);
+    const grid = generateGrid(size, size);
+    const result = shortestPath(grid, size, size);
     const t1 = performance.now();
-    console.log('result: ' + result);
-    console.log('time: ' + (t1 - t0).toFixed(3));
+    console.log(`result: ${result}`);
+    console.log(`time: ${(t1 - t0).toFixed(3)}`);
 }
 
 main();

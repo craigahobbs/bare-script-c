@@ -3,14 +3,14 @@
 // Advances the solar system's outer planets n steps with the symplectic Euler integrator, then
 // reports the system's energy before and after, scaled to an integer.
 
-'use strict';
+import process from 'node:process';
 
 const PI = 3.141592653589793;
 const SOLAR_MASS = 4 * PI * PI;
 const DAYS_PER_YEAR = 365.24;
 
-function body(x, y, z, vx, vy, vz, mass) {
-    return {x, y, z, vx, vy, vz, mass};
+function body(posX, posY, posZ, vx, vy, vz, mass) {
+    return {posX, posY, posZ, vx, vy, vz, mass};
 }
 
 function makeBodies() {
@@ -35,73 +35,73 @@ function offsetMomentum(bodies) {
     let px = 0.0;
     let py = 0.0;
     let pz = 0.0;
-    for (const b of bodies) {
-        px += b.vx * b.mass;
-        py += b.vy * b.mass;
-        pz += b.vz * b.mass;
+    for (const planet of bodies) {
+        px += planet.vx * planet.mass;
+        py += planet.vy * planet.mass;
+        pz += planet.vz * planet.mass;
     }
-    const sun = bodies[0];
+    const [sun] = bodies;
     sun.vx = -px / SOLAR_MASS;
     sun.vy = -py / SOLAR_MASS;
     sun.vz = -pz / SOLAR_MASS;
 }
 
 function energy(bodies) {
-    let e = 0.0;
+    let total = 0.0;
     const count = bodies.length;
-    for (let i = 0; i < count; i++) {
-        const b = bodies[i];
-        e += 0.5 * b.mass * (b.vx * b.vx + b.vy * b.vy + b.vz * b.vz);
-        for (let j = i + 1; j < count; j++) {
-            const b2 = bodies[j];
-            const dx = b.x - b2.x;
-            const dy = b.y - b2.y;
-            const dz = b.z - b2.z;
-            e -= (b.mass * b2.mass) / Math.sqrt(dx * dx + dy * dy + dz * dz);
+    for (let ix = 0; ix < count; ix++) {
+        const planet = bodies[ix];
+        total += 0.5 * planet.mass * (planet.vx * planet.vx + planet.vy * planet.vy + planet.vz * planet.vz);
+        for (let ixOther = ix + 1; ixOther < count; ixOther++) {
+            const other = bodies[ixOther];
+            const dx = planet.posX - other.posX;
+            const dy = planet.posY - other.posY;
+            const dz = planet.posZ - other.posZ;
+            total -= (planet.mass * other.mass) / Math.sqrt(dx * dx + dy * dy + dz * dz);
         }
     }
-    return e;
+    return total;
 }
 
 function advance(bodies, dt) {
     const count = bodies.length;
-    for (let i = 0; i < count; i++) {
-        const b = bodies[i];
-        for (let j = i + 1; j < count; j++) {
-            const b2 = bodies[j];
-            const dx = b.x - b2.x;
-            const dy = b.y - b2.y;
-            const dz = b.z - b2.z;
+    for (let ix = 0; ix < count; ix++) {
+        const planet = bodies[ix];
+        for (let ixOther = ix + 1; ixOther < count; ixOther++) {
+            const other = bodies[ixOther];
+            const dx = planet.posX - other.posX;
+            const dy = planet.posY - other.posY;
+            const dz = planet.posZ - other.posZ;
             const d2 = dx * dx + dy * dy + dz * dz;
             const mag = dt / (d2 * Math.sqrt(d2));
-            b.vx -= dx * b2.mass * mag;
-            b.vy -= dy * b2.mass * mag;
-            b.vz -= dz * b2.mass * mag;
-            b2.vx += dx * b.mass * mag;
-            b2.vy += dy * b.mass * mag;
-            b2.vz += dz * b.mass * mag;
+            planet.vx -= dx * other.mass * mag;
+            planet.vy -= dy * other.mass * mag;
+            planet.vz -= dz * other.mass * mag;
+            other.vx += dx * planet.mass * mag;
+            other.vy += dy * planet.mass * mag;
+            other.vz += dz * planet.mass * mag;
         }
     }
-    for (const b of bodies) {
-        b.x += dt * b.vx;
-        b.y += dt * b.vy;
-        b.z += dt * b.vz;
+    for (const planet of bodies) {
+        planet.posX += dt * planet.vx;
+        planet.posY += dt * planet.vy;
+        planet.posZ += dt * planet.vz;
     }
 }
 
 function main() {
-    const n = process.argv.length > 2 ? parseInt(process.argv[2], 10) : 200000;
+    const size = process.argv.length > 2 ? parseInt(process.argv[2], 10) : 200000;
     const t0 = performance.now();
     const bodies = makeBodies();
     offsetMomentum(bodies);
     const e0 = energy(bodies);
-    for (let i = 0; i < n; i++) {
+    for (let step = 0; step < size; step++) {
         advance(bodies, 0.01);
     }
     const e1 = energy(bodies);
     const t1 = performance.now();
-    console.log('result: ' + Math.floor(e0 * 1e9) + ',' + Math.floor(e1 * 1e9));
-    console.log('time: ' + (t1 - t0).toFixed(3));
+    console.log(`result: ${Math.floor(e0 * 1e9)},${Math.floor(e1 * 1e9)}`);
+    console.log(`time: ${(t1 - t0).toFixed(3)}`);
 }
 
 main();

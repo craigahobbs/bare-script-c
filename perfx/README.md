@@ -77,6 +77,8 @@ pure-Lua codec a Lua program would vendor, and Perl's core `JSON::PP` is written
 has no sub-second wall clock in its standard library, so its app time is CPU time from `os.clock`,
 which is the same figure for a single-threaded program.
 
+The JavaScript ports are ES modules (`package.json`), and `make commit` lints them (`make lint-perfx`).
+
 To add an application, create its directory with a port per language and add an entry to `APPS`
 in `perfx.py` (name, default size, whether the work grows linearly or quadratically with the size,
 and a description). To add a language, add an entry to `LANGUAGES` with its command line and port

@@ -16,13 +16,14 @@ embedding, and a pointer to [BareScript (C) Performance](https://craigahobbs.git
 ## Commands
 
 ```sh
-make commit         # the pre-commit gate: test + cover + test-include + test-language + test-static + release + test-release
+make commit         # the pre-commit gate: test + cover + test-include + test-language + test-static + lint-perfx + release + test-release
 make compile        # build build/libbarescript.{so,dylib}, build/libbarescript.a, build/bare
 make test           # C unit tests
 make cover          # C unit tests with line coverage; FAILS THE BUILD under 100%
 make test-include   # the BareScript include library suite (1545 tests, 100% coverage)
 make test-language  # this project's own BareScript language tests
 make test-static    # the BareScript (C) Performance MarkdownUp app tests (100% coverage)
+make lint-perfx     # simple-esm-lint on the cross-language suite's JavaScript (perfx/apps/)
 make perf           # performance suite -> build/perf.csv
 make perf PERF_MERGE= PERF_RUNS=5   # this runtime only (no sibling suites), best of five
 make perfx          # cross-language application suite -> build/perfx/report.md (see perfx/README.md)
@@ -48,7 +49,7 @@ make cover VERBOSE=1                # list every uncovered line
 make test-include TEST=testSchemaParse   # filter the BareScript suite
 ```
 
-Always run `make commit` before committing. `make commit` is test + cover + test-include + test-language + test-static + release + test-release.
+Always run `make commit` before committing. `make commit` is test + cover + test-include + test-language + test-static + lint-perfx + release + test-release.
 
 ## Responsible Maintenance
 

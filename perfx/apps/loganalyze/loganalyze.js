@@ -4,7 +4,7 @@
 // line with a regular expression and aggregates: unique client addresses, status code counts,
 // requests per hour, bytes per path prefix, and the busiest hour and heaviest paths.
 
-'use strict';
+import process from 'node:process';
 
 const WORDS = ['perf', 'bare', 'script', 'lua', 'ruby', 'perl', 'python', 'node'];
 const SLUGS = ['hello-world', 'release-notes', 'faq', 'roadmap', 'benchmarks'];
@@ -12,19 +12,19 @@ const LINE_RE = /^(\S+) \S+ \S+ \[(\d+)\/(\w+)\/(\d+):(\d+):(\d+):(\d+) [^\]]+\]
 
 let seed = 42;
 
-function randInt(n) {
+function randInt(limit) {
     seed = (seed * 48271) % 2147483647;
-    return seed % n;
+    return seed % limit;
 }
 
-function pad2(n) {
-    return n < 10 ? '0' + n : '' + n;
+function pad2(value) {
+    return value < 10 ? `0${value}` : `${value}`;
 }
 
 function generateLog(count) {
     const lines = [];
-    for (let i = 0; i < count; i++) {
-        const ip = '10.' + randInt(8) + '.' + randInt(256) + '.' + randInt(256);
+    for (let ix = 0; ix < count; ix++) {
+        const ip = `10.${randInt(8)}.${randInt(256)}.${randInt(256)}`;
         const day = 1 + randInt(30);
         const hour = randInt(24);
         const minute = randInt(60);
@@ -39,7 +39,7 @@ function generateLog(count) {
         } else if (kind === 2) {
             path = '/api/users';
         } else if (kind === 3) {
-            path = '/api/users/' + randInt(1000);
+            path = `/api/users/${randInt(1000)}`;
         } else if (kind === 4) {
             path = '/api/orders';
         } else if (kind === 5) {
@@ -53,9 +53,9 @@ function generateLog(count) {
         } else if (kind === 9) {
             path = '/logout';
         } else if (kind === 10) {
-            path = '/search?q=' + WORDS[randInt(8)];
+            path = `/search?q=${WORDS[randInt(8)]}`;
         } else {
-            path = '/blog/' + SLUGS[randInt(5)];
+            path = `/blog/${SLUGS[randInt(5)]}`;
         }
         const pick = randInt(100);
         let status;
@@ -74,22 +74,17 @@ function generateLog(count) {
         if (status === 304) {
             size = 0;
         }
-        lines.push(ip + ' - - [' + pad2(day) + '/Sep/2026:' + pad2(hour) + ':' + pad2(minute) + ':' + pad2(second) +
-                   ' +0000] "' + method + ' ' + path + ' HTTP/1.1" ' + status + ' ' + size);
+        lines.push(`${ip} - - [${pad2(day)}/Sep/2026:${pad2(hour)}:${pad2(minute)}:${pad2(second)} +0000] ` +
+                   `"${method} ${path} HTTP/1.1" ${status} ${size}`);
     }
     return lines.join('\n');
 }
 
 function pathKey(path) {
-    const q = path.indexOf('?');
-    if (q >= 0) {
-        path = path.slice(0, q);
-    }
-    const parts = path.split('/');
-    if (parts.length > 3) {
-        path = '/' + parts[1] + '/' + parts[2];
-    }
-    return path;
+    const ixQuery = path.indexOf('?');
+    const key = ixQuery >= 0 ? path.slice(0, ixQuery) : path;
+    const parts = key.split('/');
+    return parts.length > 3 ? `/${parts[1]}/${parts[2]}` : key;
 }
 
 function analyze(text) {
@@ -103,29 +98,26 @@ function analyze(text) {
     const hours = new Array(24).fill(0);
     const pathBytes = new Map();
     for (const line of text.split('\n')) {
-        const m = LINE_RE.exec(line);
-        if (m === null) {
+        const match = LINE_RE.exec(line);
+        if (match === null) {
             bad++;
             continue;
         }
-        const ip = m[1];
-        const hour = parseInt(m[5], 10);
-        const method = m[8];
-        const path = m[9];
-        const status = parseInt(m[10], 10);
-        const size = parseInt(m[11], 10);
+        const hour = parseInt(match[5], 10);
+        const status = parseInt(match[10], 10);
+        const size = parseInt(match[11], 10);
         total++;
-        ips.set(ip, true);
+        ips.set(match[1], true);
         statuses.set(status, (statuses.get(status) || 0) + 1);
         hours[hour]++;
-        if (method === 'POST') {
+        if (match[8] === 'POST') {
             posts++;
         }
         if (status >= 500) {
             errors++;
         }
         totalBytes += size;
-        const key = pathKey(path);
+        const key = pathKey(match[9]);
         pathBytes.set(key, (pathBytes.get(key) || 0) + size);
     }
 
@@ -135,23 +127,25 @@ function analyze(text) {
             peakHour = hour;
         }
     }
-    const top = [...pathBytes.entries()].sort((a, b) => (b[1] - a[1]) || (a[0] < b[0] ? -1 : (a[0] > b[0] ? 1 : 0))).slice(0, 3);
+    const top = [...pathBytes.entries()].sort((one, other) => (
+        (other[1] - one[1]) || (one[0] < other[0] ? -1 : (one[0] > other[0] ? 1 : 0))
+    )).slice(0, 3);
     const parts = [total, bad, ips.size, posts, errors, totalBytes, statuses.get(200) || 0, statuses.get(304) || 0,
-                   statuses.get(404) || 0, peakHour + ':' + hours[peakHour]];
+                   statuses.get(404) || 0, `${peakHour}:${hours[peakHour]}`];
     for (const [key, size] of top) {
-        parts.push(key + ':' + size);
+        parts.push(`${key}:${size}`);
     }
     return parts.join(',');
 }
 
 function main() {
-    const n = process.argv.length > 2 ? parseInt(process.argv[2], 10) : 300000;
+    const size = process.argv.length > 2 ? parseInt(process.argv[2], 10) : 300000;
     const t0 = performance.now();
-    const text = generateLog(n);
+    const text = generateLog(size);
     const result = analyze(text);
     const t1 = performance.now();
-    console.log('result: ' + result);
-    console.log('time: ' + (t1 - t0).toFixed(3));
+    console.log(`result: ${result}`);
+    console.log(`time: ${(t1 - t0).toFixed(3)}`);
 }
 
 main();

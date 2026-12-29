@@ -410,6 +410,7 @@ make test           # the C unit tests, at 100% line coverage
 make test-include   # the BareScript include library's own 1,407-test suite
 make test-language  # this project's own BareScript language tests
 make test-static    # the BareScript (C) Performance MarkdownUp app
+make lint-perfx     # static analysis of the cross-language suite's JavaScript (needs Node.js)
 ```
 
 The include library suite is the reference implementations' own, vendored under

@@ -4,7 +4,7 @@
 // character-level CSV reader, computes revenue, mean, standard deviation, and the top product and
 // sales rep per region, and renders an aligned text report with formatted money amounts.
 
-'use strict';
+import process from 'node:process';
 
 const REGIONS = ['North', 'South', 'East', 'West', 'Central', 'Overseas'];
 const PRODUCTS = ['Anvil', 'Bolt Kit', 'Cable Tie', 'Drill', 'Epoxy', 'Fan Belt', 'Gasket', 'Hinge', 'Impeller', 'Jack',
@@ -12,24 +12,24 @@ const PRODUCTS = ['Anvil', 'Bolt Kit', 'Cable Tie', 'Drill', 'Epoxy', 'Fan Belt'
 const FIRSTS = ['Ada', 'Ben', 'Cleo', 'Dev', 'Eve', 'Finn', 'Gus', 'Hana'];
 const LASTS = ['Ng', 'Ortiz', 'Patel', 'Quinn', 'Rossi'];
 const REPS = [];
-for (let k = 0; k < 40; k++) {
-    REPS.push(LASTS[k % 5] + ', ' + FIRSTS[Math.floor(k / 5)]);
+for (let ix = 0; ix < 40; ix++) {
+    REPS.push(`${LASTS[ix % 5]}, ${FIRSTS[Math.floor(ix / 5)]}`);
 }
 
 let seed = 42;
 
-function randInt(n) {
+function randInt(limit) {
     seed = (seed * 48271) % 2147483647;
-    return seed % n;
+    return seed % limit;
 }
 
-function pad2(n) {
-    return n < 10 ? '0' + n : '' + n;
+function pad2(value) {
+    return value < 10 ? `0${value}` : `${value}`;
 }
 
 function generateCsv(count) {
     const lines = ['id,date,region,product,units,price_cents,rep'];
-    for (let i = 0; i < count; i++) {
+    for (let ix = 0; ix < count; ix++) {
         const month = 1 + randInt(12);
         const day = 1 + randInt(28);
         const region = REGIONS[randInt(6)];
@@ -37,8 +37,7 @@ function generateCsv(count) {
         const units = 1 + randInt(50);
         const priceCents = 500 + randInt(49500);
         const rep = REPS[randInt(40)];
-        lines.push((i + 1) + ',2026-' + pad2(month) + '-' + pad2(day) + ',' + region + ',' + product + ',' +
-                   units + ',' + priceCents + ',"' + rep + '"');
+        lines.push(`${ix + 1},2026-${pad2(month)}-${pad2(day)},${region},${product},${units},${priceCents},"${rep}"`);
     }
     return lines.join('\n');
 }
@@ -49,14 +48,14 @@ function parseCsv(text) {
     let field = '';
     let inQuotes = false;
     const size = text.length;
-    let i = 0;
-    while (i < size) {
-        const ch = text[i];
+    let ix = 0;
+    while (ix < size) {
+        const ch = text[ix];
         if (inQuotes) {
             if (ch === '"') {
-                if (i + 1 < size && text[i + 1] === '"') {
+                if (ix + 1 < size && text[ix + 1] === '"') {
                     field += '"';
-                    i++;
+                    ix++;
                 } else {
                     inQuotes = false;
                 }
@@ -76,7 +75,7 @@ function parseCsv(text) {
         } else {
             field += ch;
         }
-        i++;
+        ix++;
     }
     if (field !== '' || fields.length > 0) {
         fields.push(field);
@@ -85,28 +84,28 @@ function parseCsv(text) {
     return rows;
 }
 
-function padLeft(text, width) {
-    text = '' + text;
+function padLeft(value, width) {
+    const text = `${value}`;
     return text.length < width ? ' '.repeat(width - text.length) + text : text;
 }
 
-function padRight(text, width) {
-    text = '' + text;
+function padRight(value, width) {
+    const text = `${value}`;
     return text.length < width ? text + ' '.repeat(width - text.length) : text;
 }
 
 function money(cents) {
-    const dollars = '' + Math.floor(cents / 100);
+    const dollars = `${Math.floor(cents / 100)}`;
     let out = '';
     let count = 0;
-    for (let i = dollars.length - 1; i >= 0; i--) {
-        out = dollars[i] + out;
+    for (let ix = dollars.length - 1; ix >= 0; ix--) {
+        out = dollars[ix] + out;
         count++;
-        if (count % 3 === 0 && i > 0) {
-            out = ',' + out;
+        if (count % 3 === 0 && ix > 0) {
+            out = `,${out}`;
         }
     }
-    return '$' + out + '.' + pad2(cents % 100);
+    return `$${out}.${pad2(cents % 100)}`;
 }
 
 function topEntry(counts) {
@@ -129,70 +128,66 @@ function report(rows) {
     let dataRows = 0;
     for (let ix = 1; ix < rows.length; ix++) {
         const fields = rows[ix];
-        const region = fields[2];
-        const product = fields[3];
         const units = parseInt(fields[4], 10);
-        const priceCents = parseInt(fields[5], 10);
-        const rep = fields[6];
-        const revenue = units * priceCents;
-        const s = stats.get(region);
-        s.rows++;
-        s.units += units;
-        s.revenue += revenue;
-        s.revenues.push(revenue);
-        s.products.set(product, (s.products.get(product) || 0) + revenue);
-        s.reps.set(rep, (s.reps.get(rep) || 0) + revenue);
+        const revenue = units * parseInt(fields[5], 10);
+        const stat = stats.get(fields[2]);
+        stat.rows++;
+        stat.units += units;
+        stat.revenue += revenue;
+        stat.revenues.push(revenue);
+        stat.products.set(fields[3], (stat.products.get(fields[3]) || 0) + revenue);
+        stat.reps.set(fields[6], (stat.reps.get(fields[6]) || 0) + revenue);
         dataRows++;
     }
 
-    const lines = ['Sales report: ' + dataRows + ' rows', '',
-                   padRight('Region', 10) + padLeft('Rows', 7) + padLeft('Units', 8) + padLeft('Revenue', 16) +
-                   padLeft('Mean', 12) + padLeft('Std dev', 12) + '  ' + padRight('Top product', 12) + 'Top rep'];
+    const lines = [`Sales report: ${dataRows} rows`, '',
+                   `${padRight('Region', 10)}${padLeft('Rows', 7)}${padLeft('Units', 8)}${padLeft('Revenue', 16)}` +
+                   `${padLeft('Mean', 12)}${padLeft('Std dev', 12)}  ${padRight('Top product', 12)}Top rep`];
     let totalRows = 0;
     let totalUnits = 0;
     let totalRevenue = 0;
     for (const region of REGIONS) {
-        const s = stats.get(region);
-        if (s.rows === 0) {
+        const stat = stats.get(region);
+        if (stat.rows === 0) {
             continue;
         }
-        const meanF = s.revenue / s.rows;
+        const meanF = stat.revenue / stat.rows;
         let variance = 0.0;
-        for (const revenue of s.revenues) {
+        for (const revenue of stat.revenues) {
             const diff = revenue - meanF;
             variance += diff * diff;
         }
-        variance = variance / s.rows;
+        variance /= stat.rows;
         const std = Math.floor(Math.sqrt(variance));
-        const mean = Math.floor(s.revenue / s.rows);
-        lines.push(padRight(region, 10) + padLeft(s.rows, 7) + padLeft(s.units, 8) + padLeft(money(s.revenue), 16) +
-                   padLeft(money(mean), 12) + padLeft(money(std), 12) + '  ' + padRight(topEntry(s.products), 12) +
-                   topEntry(s.reps));
-        totalRows += s.rows;
-        totalUnits += s.units;
-        totalRevenue += s.revenue;
+        const mean = Math.floor(stat.revenue / stat.rows);
+        lines.push(`${padRight(region, 10)}${padLeft(stat.rows, 7)}${padLeft(stat.units, 8)}${padLeft(money(stat.revenue), 16)}` +
+                   `${padLeft(money(mean), 12)}${padLeft(money(std), 12)}  ${padRight(topEntry(stat.products), 12)}` +
+                   `${topEntry(stat.reps)}`);
+        totalRows += stat.rows;
+        totalUnits += stat.units;
+        totalRevenue += stat.revenue;
     }
     lines.push(padRight('Total', 10) + padLeft(totalRows, 7) + padLeft(totalUnits, 8) + padLeft(money(totalRevenue), 16));
     return lines.join('\n');
 }
 
 function hashText(text) {
-    let h = 5381;
-    for (let i = 0; i < text.length; i++) {
-        h = (h * 33 + text.charCodeAt(i)) % 4294967296;
+    let hash = 5381;
+    for (let ix = 0; ix < text.length; ix++) {
+        hash = (hash * 33 + text.charCodeAt(ix)) % 4294967296;
     }
-    return h;
+    return hash;
 }
 
 function main() {
-    const n = process.argv.length > 2 ? parseInt(process.argv[2], 10) : 100000;
+    const size = process.argv.length > 2 ? parseInt(process.argv[2], 10) : 100000;
     const t0 = performance.now();
-    const text = generateCsv(n);
+    const text = generateCsv(size);
     const rows = parseCsv(text);
     const output = report(rows);
     const t1 = performance.now();
-    console.log('result: ' + (rows.length - 1) + ',' + hashText(output) + ',' + output.length);
-    console.log('time: ' + (t1 - t0).toFixed(3));
+    console.log(`result: ${rows.length - 1},${hashText(output)},${output.length}`);
+    console.log(`time: ${(t1 - t0).toFixed(3)}`);
 }
 
 main();
